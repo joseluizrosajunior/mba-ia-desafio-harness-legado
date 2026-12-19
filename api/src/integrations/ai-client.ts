@@ -1,7 +1,8 @@
 import OpenAI from 'openai'
+import { env } from '../config/env'
 import { TICKET_CATEGORIES, TICKET_PRIORITIES, TicketCategory, TicketPriority } from '../domain/ticket'
 
-export type Classification = {
+type Classification = {
   category: TicketCategory
   priority: TicketPriority
 }
@@ -48,7 +49,7 @@ export function suggestReplyFake(input: { customerName: string; title: string })
 }
 
 function openaiClient() {
-  return new OpenAI({ apiKey: process.env.OPENAI_API_KEY })
+  return new OpenAI({ apiKey: env.OPENAI_API_KEY })
 }
 
 async function classifyWithOpenAI(ticket: TicketInput): Promise<Classification> {
@@ -65,22 +66,22 @@ async function classifyWithOpenAI(ticket: TicketInput): Promise<Classification> 
       { role: 'user', content: `Título: ${ticket.title}\n\nDescrição: ${ticket.description}` },
     ],
   })
-  const data = JSON.parse(completion.choices[0].message.content || '{}')
-  if (!TICKET_CATEGORIES.includes(data.category) || !TICKET_PRIORITIES.includes(data.priority)) {
+  const data = JSON.parse(completion.choices[0].message.content || '{}') as { category?: TicketCategory; priority?: TicketPriority }
+  if (!data.category || !data.priority || !TICKET_CATEGORIES.includes(data.category) || !TICKET_PRIORITIES.includes(data.priority)) {
     throw new Error('resposta da IA fora do formato')
   }
   return { category: data.category, priority: data.priority }
 }
 
 export async function classifyTicket(ticket: TicketInput): Promise<Classification> {
-  if (process.env.AI_MODE === 'openai') {
+  if (env.AI_MODE === 'openai') {
     return classifyWithOpenAI(ticket)
   }
   return classifyFake(ticket)
 }
 
 export async function suggestReply(input: { customerName: string; title: string; description: string }) {
-  if (process.env.AI_MODE === 'openai') {
+  if (env.AI_MODE === 'openai') {
     const completion = await openaiClient().chat.completions.create({
       model: MODEL,
       messages: [

@@ -1,9 +1,17 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { cleanDatabase, prisma } from './helpers'
-import { ticketRepository } from '../../src/repositories/ticket-repository'
-import { replyRepository } from '../../src/repositories/reply-repository'
-import { attachmentRepository } from '../../src/repositories/attachment-repository'
-import { userRepository } from '../../src/repositories/user-repository'
+import { PrismaTicketRepository } from '../../src/repositories/ticket-repository'
+
+const ticketRepository = new PrismaTicketRepository()
+import { PrismaReplyRepository } from '../../src/repositories/reply-repository'
+
+const replyRepository = new PrismaReplyRepository()
+import { PrismaAttachmentRepository } from '../../src/repositories/attachment-repository'
+
+const attachmentRepository = new PrismaAttachmentRepository()
+import { PrismaUserRepository } from '../../src/repositories/user-repository'
+
+const userRepository = new PrismaUserRepository()
 
 describe('PrismaTicketRepository', () => {
   let customerId: string

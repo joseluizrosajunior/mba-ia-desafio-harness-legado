@@ -1,6 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { cleanDatabase, prisma } from './helpers'
-import { userRepository } from '../../src/repositories/user-repository'
+import { PrismaUserRepository } from '../../src/repositories/user-repository'
+
+const userRepository = new PrismaUserRepository()
 
 describe('PrismaUserRepository', () => {
   beforeAll(async () => {
