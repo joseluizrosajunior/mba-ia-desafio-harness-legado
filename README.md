@@ -1,57 +1,48 @@
 # Balcão
 
-Central de chamados. Clientes abrem chamados, uma IA faz a triagem (categoria e prioridade) em segundo plano, atendentes assumem, respondem e resolvem, e o admin acompanha as estatísticas.
+Central de chamados. Clientes abrem chamados, uma IA faz a triagem
+(categoria e prioridade) em segundo plano, atendentes assumem, respondem e
+resolvem, e o admin acompanha as estatísticas.
 
 - `api/`: API em Express + Prisma e o worker de triagem.
 - `web/`: front em React + Vite.
 - `blackbox/`: testes caixa-preta da API.
+- `scripts/`: o harness — subir, derrubar e gates.
 
-## Pré-requisitos
+## Como rodar
 
-- Node.js 22 ou superior
-- Docker com `docker compose`
-
-## Como subir
-
-Siga os passos na ordem. Cada parte roda em um terminal separado.
-
-**1.** Na raiz do projeto, suba o banco (Postgres 16 na porta 5432, banco `balcao`, usuário e senha `balcao`):
+Pré-requisitos: Docker, Git e Node.js 22 ou superior.
 
 ```bash
-docker compose up -d
+bash scripts/up.sh     # sobe tudo desta cópia
+bash scripts/down.sh   # derruba só esta cópia
+bash scripts/gates.sh  # roda todas as verificações
 ```
 
-**2.** Instale as dependências da API e crie o `.env`:
+Um comando, a partir de um clone limpo, deixa API, worker e front no ar,
+com o banco migrado e a seed carregada. A subida informa os endereços da
+API e do front, o banco e a pasta de anexos daquela cópia, por exemplo:
+
+```
+API:    http://127.0.0.1:44001
+Front:  http://127.0.0.1:44002
+Banco:  postgresql://balcao:***@127.0.0.1:55432/balcao (projeto balcao-…)
+Anexos: /caminho/da/copia/.balcao/uploads
+```
+
+Rodar a subida de novo, sem derrubar antes, funciona e não duplica a seed.
+Duas cópias do repositório (duas worktrees) rodam ao mesmo tempo: cada uma
+tem suas portas, seu Postgres (projeto Compose próprio, derivado do caminho
+da cópia), sua pasta de anexos em `.balcao/uploads` e seu worker; cada front
+conversa com a API da sua cópia. Derrubar uma cópia não afeta a outra.
+A IA roda em modo fake por padrão e não precisa de chave nenhuma.
+A subida também ativa o hook de pré-commit (`.githooks/`).
+
+Testes caixa-preta, com a cópia no ar:
 
 ```bash
-cd api && npm install && cp .env.example .env
+cd blackbox && npm ci && API_URL=<endereço da API informado na subida> npm test
 ```
-
-**3.** Ainda dentro de `api/`, rode as migrations e a seed:
-
-```bash
-npx prisma migrate deploy && npm run seed
-```
-
-**4.** Ainda dentro de `api/`, suba a API (porta 4000):
-
-```bash
-npm run dev
-```
-
-**5.** Em outro terminal, a partir da raiz, suba o worker de triagem:
-
-```bash
-cd api && npm run worker
-```
-
-**6.** Em outro terminal, a partir da raiz, suba o front (porta 5173):
-
-```bash
-cd web && npm install && npm run dev
-```
-
-Abra http://localhost:5173.
 
 ## Contas da seed
 
@@ -61,39 +52,67 @@ Abra http://localhost:5173.
 | atendente | `agente@balcao.dev` | `Agente@123` |
 | cliente | `cliente@balcao.dev` | `Cliente@123` |
 
-## IA
+## Gates
 
-Por padrão a API usa o modo fake (`AI_MODE=fake` no `.env`), que classifica os chamados por palavras-chave e não precisa de chave nenhuma. Para usar a OpenAI, coloque `AI_MODE=openai` e preencha `OPENAI_API_KEY`.
+`bash scripts/gates.sh` roda todas as verificações sem parar na primeira
+falha, termina com uma linha por violação (`G4 api/src/http/routes/stats.ts`)
+e sai com código diferente de zero se qualquer regra falhar.
 
-## Testes
+| ID | Regra | Ferramenta |
+|---|---|---|
+| G1 | Zero erro de tipo em `api/` e `web/` | TypeScript (`tsc --noEmit`) |
+| G2 | Lint sem erro/warning: variável/import sem uso e `any` explícito | ESLint + typescript-eslint |
+| G3 | Testes unitários da API passam | Vitest |
+| G4 | `http/` não importa `@prisma/client` nem `repositories/` | `scripts/gates.mjs` (grafo de imports) |
+| G5 | `process.env` só em `api/src/config/`; `import.meta.env` só em `web/src/config/` | `scripts/gates.mjs` |
+| G6 | `services/` não importa `express`, `multer` nem `http/` (inclusive tipo) | `scripts/gates.mjs` |
+| G7 | `openai` só em `api/src/integrations/` | `scripts/gates.mjs` |
+| G8 | `web/` não importa arquivos de `api/` (inclusive tipo) | `scripts/gates.mjs` |
+| G9 | Nenhum import circular em `api/src/` nem `web/src/` | `scripts/gates.mjs` |
+| G10 | Sem arquivo, export (inclusive de tipo) ou dependência sem uso | Knip |
+| G11 | `domain/` não importa nenhuma outra camada | `scripts/gates.mjs` |
+| G12 | `repositories/` não importa `services/` nem `http/` | `scripts/gates.mjs` |
 
-**Unitários**, dentro de `api/` (não precisam de banco):
+G11 e G12 são regras próprias: o domínio é o centro e não pode depender de
+infraestrutura (G11), e o acesso a dados não pode conhecer regra de negócio
+nem transporte (G12) — foram exatamente os atalhos que o legado tinha.
+Os exemplos de violação das duas ficam em `docs/gates-exemplos/`; para
+aplicar, copie o arquivo `.modelo` para o destino indicado no
+`docs/gates-exemplos/README.md`, rode os gates (devem falhar citando a
+regra) e apague a cópia.
 
-```bash
-npm test
-```
+O hook de pré-commit (`.githooks/pre-commit`, ativado pela subida) roda os
+gates de tipo e lint antes de cada commit e bloqueia o commit se falharem.
 
-**Integração**, dentro de `api/`. Eles usam um banco separado, `balcao_test`, que precisa ser criado e migrado na mão antes da primeira vez. Com o banco do passo 1 no ar, a partir da raiz:
+## Decisões
 
-```bash
-docker compose exec db psql -U balcao -c "CREATE DATABASE balcao_test"
-cd api
-DATABASE_URL=postgresql://balcao:balcao@localhost:5432/balcao_test npx prisma migrate deploy
-npm run test:integration
-```
+**Isolamento das cópias.** Cada cópia guarda estado em `.balcao/` (portas
+livres alocadas e persistidas, pids, logs, anexos e segredo JWT próprio) e
+sobe um Postgres num projeto Compose derivado do caminho da cópia, com
+volume próprio. API, worker e front rodam como processos da cópia, com
+`PORT`, `DATABASE_URL`, `UPLOAD_DIR`, `WEB_ORIGIN` e `VITE_API_URL`
+apontando só para ela. A seed virou idempotente (upsert das contas,
+chamados de exemplo só se não existirem).
 
-**Caixa-preta**, com a API e o worker no ar (passos 4 e 5), a partir da raiz:
+**Violações que já existiam.** Rotas que falavam direto com o Prisma
+(`health`, `stats`, `/auth/me`, sugestão de resposta) passaram a chamar
+services, com a montagem das dependências no `main.ts`; o erro HTTP virou
+`AppError` no domínio, para `services/` não conhecer Express; o upload
+passou a receber usuário e arquivo já extraídos pela rota; toda leitura de
+ambiente foi para `api/src/config/env.ts` e `web/src/config/env.ts`; o
+front parou de importar tipos da API (tipos próprios em `web/src/api/`);
+o ciclo `ticket-service` ↔ `notification-service` acabou movendo
+`formatTicketRef` para o domínio; código e dependências mortos
+(`legacy-sla`, `lodash`, `axios`, exports sem uso) foram removidos; os
+`any` viraram tipos de verdade. Nenhuma resposta da API mudou: a suíte
+caixa-preta passa nas duas cópias.
 
-```bash
-cd blackbox && npm install && npm test
-```
+**Documentação para agentes.** O `CLAUDE.md` antigo mandava rodar comandos
+que não existiam e fixava portas; ele virou um apontamento para o
+`AGENTS.md`, um índice de no máximo 60 linhas com comandos reais, contas,
+regras de camada e onde está o detalhe.
 
-## Problemas comuns
+## Registro de incidentes
 
-- **Porta 4000 ocupada**: tem outra API rodando. Descubra o processo com `lsof -i :4000` e mate com `kill -9 <pid>`.
-- **Porta 5173 ocupada**: o Vite não troca de porta sozinho. Mate o processo que está nela, do mesmo jeito.
-- **Porta 5432 ocupada**: provavelmente tem um Postgres instalado na máquina. Pare ele (`sudo service postgresql stop`) antes do passo 1.
-- **A seed falha com "Unique constraint failed"**: a seed já rodou nesse banco. Para começar do zero, rode `docker compose down -v` e volte ao passo 1.
-- **Chamado fica "Em triagem" para sempre**: o worker não está rodando. Veja o passo 5.
-- **Erro de CORS no navegador**: abra o front em `http://localhost:5173`, e não em `127.0.0.1`.
-- **Os anexos sumiram**: eles ficam em `/tmp/balcao/uploads`, que é apagado quando a máquina reinicia.
+Os erros de agente encontrados no caminho e a mudança no harness que
+impede cada repetição estão em [docs/incidentes.md](docs/incidentes.md).
