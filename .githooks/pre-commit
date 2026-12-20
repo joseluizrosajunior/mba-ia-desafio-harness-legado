@@ -1,0 +1,5 @@
+#!/bin/sh
+# Hook de pre-commit: roda os gates de tipo (G1) e lint (G2) a partir da
+# raiz da worktree e bloqueia o commit se algum deles falhar.
+ROOT="$(git rev-parse --show-toplevel)" || exit 1
+exec "$ROOT/scripts/gates.sh" --only G1,G2

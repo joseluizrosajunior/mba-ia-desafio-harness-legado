@@ -1,0 +1,7 @@
+import { formatTicketRef } from '../services/ticket-service'
+
+// Exemplo de violação da G12: repositories importando a camada de services.
+// Aplicado em api/src/repositories/, os gates devem acusar este arquivo na G12.
+export function referenciaGravada(ticket: { id: string; title: string }): string {
+  return formatTicketRef(ticket)
+}

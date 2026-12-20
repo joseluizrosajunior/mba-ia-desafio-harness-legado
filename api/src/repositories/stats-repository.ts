@@ -1,6 +1,6 @@
 import { prisma } from './prisma'
 
-export type GroupCount = { key: string | null; total: number }
+type GroupCount = { key: string | null; total: number }
 
 export interface StatsRepository {
   ping(): Promise<void>

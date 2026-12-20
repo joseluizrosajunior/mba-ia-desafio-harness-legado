@@ -1,0 +1,7 @@
+import { formatTicketRef } from '../services/ticket-service'
+
+// Exemplo de violação da G11: domain importando a camada de services.
+// Aplicado em api/src/domain/, os gates devem acusar este arquivo na G11.
+export function referenciaDoChamado(ticket: { id: string; title: string }): string {
+  return formatTicketRef(ticket)
+}
