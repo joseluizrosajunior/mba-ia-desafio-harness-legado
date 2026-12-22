@@ -36,7 +36,8 @@ tem suas portas, seu Postgres (projeto Compose próprio, derivado do caminho
 da cópia), sua pasta de anexos em `.balcao/uploads` e seu worker; cada front
 conversa com a API da sua cópia. Derrubar uma cópia não afeta a outra.
 A IA roda em modo fake por padrão e não precisa de chave nenhuma.
-A subida também ativa o hook de pré-commit (`.githooks/`).
+A subida também ativa o hook de pré-commit (`.githooks/`); a ativação
+manual num clone limpo, sem subir a aplicação, está em [Gates](#gates).
 
 Testes caixa-preta, com a cópia no ar:
 
@@ -81,8 +82,20 @@ aplicar, copie o arquivo `.modelo` para o destino indicado no
 `docs/gates-exemplos/README.md`, rode os gates (devem falhar citando a
 regra) e apague a cópia.
 
-O hook de pré-commit (`.githooks/pre-commit`, ativado pela subida) roda os
-gates de tipo e lint antes de cada commit e bloqueia o commit se falharem.
+O hook de pré-commit (`.githooks/pre-commit`) roda os gates de tipo e lint
+(G1 e G2) antes de cada commit e bloqueia o commit se falharem. Num clone
+limpo ele **não** está ativo sozinho: o Git ignora a pasta `.githooks/`
+versionada até ser apontado para ela. Ative uma vez, na raiz do
+repositório, sem depender da subida da aplicação:
+
+```bash
+git config core.hooksPath .githooks
+git config --get core.hooksPath   # deve responder: .githooks
+```
+
+`bash scripts/up.sh` roda esse mesmo `git config` automaticamente a cada
+subida, então quem já subiu a aplicação não precisa repetir o passo.
+Sem essa configuração, nenhum gate roda no commit.
 
 ## Decisões
 

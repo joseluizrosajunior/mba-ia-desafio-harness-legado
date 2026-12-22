@@ -197,9 +197,11 @@ main() {
   balcao_adquirir_trava || exit 1
   trap balcao_liberar_trava EXIT
 
-  # Hook do Git ativo a partir da subida, sem passo extra.
+  # Hook do Git ativo a partir da subida, sem passo extra. Num clone
+  # limpo, o mesmo passo manual é: git config core.hooksPath .githooks
   if git -C "$BALCAO_ROOT" rev-parse --git-dir >/dev/null 2>&1; then
     git -C "$BALCAO_ROOT" config core.hooksPath .githooks
+    balcao_log "hook de pré-commit ativado (core.hooksPath=.githooks; roda G1+G2)"
   else
     balcao_log "aviso: $BALCAO_ROOT não é um repositório Git; hook não configurado"
   fi

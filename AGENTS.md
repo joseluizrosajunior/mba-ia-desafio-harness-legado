@@ -10,11 +10,15 @@ estatísticas. API Express+Prisma em `api/`, front React+Vite em `web/`.
 bash scripts/up.sh     # sobe API, worker, front e banco desta cópia
 bash scripts/down.sh   # derruba só esta cópia
 bash scripts/gates.sh  # roda todas as verificações (G1–G12)
+git config core.hooksPath .githooks  # ativa o hook de pré-commit (G1+G2)
 ```
 
 - A subida informa endereços, banco e pasta de anexos da cópia; rodar de
   novo sem derrubar funciona. Duas worktrees sobem ao mesmo tempo isoladas.
-- Pré-requisitos: Docker, Git e Node.js 22+. Nada de passo manual extra.
+- Pré-requisitos: Docker, Git e Node.js 22+. Nada de passo manual extra para subir.
+- Hook de pré-commit: num clone limpo, ative com o `git config` acima
+  (a subida já o roda); confira com `git config --get core.hooksPath`,
+  que deve responder `.githooks`. Sem isso, o commit passa sem gate.
 - Testes caixa-preta: `cd blackbox && npm ci && API_URL=<api da cópia> npm test`.
 
 ## Contas da seed
